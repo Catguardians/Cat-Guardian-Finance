@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cat Guardian Finance 🐱🎮</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--text:#111827;--sub:#6b7280;--good:#22c55e;--mid:#f59e0b;--bad:#ef4444;--primary:#6366f1}
+body.dark{--bg:#0f172a;--card:#020617;--text:#e5e7eb;--sub:#9ca3af;--primary:#818cf8}
+body{margin:0;font-family:system-ui;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{width:100%;max-width:420px;background:var(--card);border-radius:20px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.15);text-align:center}
+h1{font-size:1.3rem;margin:4px 0}
+p{font-size:.85rem;color:var(--sub)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.top button{border:1px solid var(--sub);background:transparent;color:var(--text);border-radius:999px;padding:4px 10px;font-size:.7rem}
+input{width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #d1d5db;background:transparent;color:var(--text)}
+body.dark input{border-color:#334155}
+button.main{margin-top:12px;width:100%;padding:12px;border:none;border-radius:14px;background:var(--primary);color:white;font-weight:600}
+.barWrap{margin-top:12px}
+.barLabel{font-size:.7rem;text-align:left;color:var(--sub)}
+.bar{height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+body.dark .bar{background:#1e293b}
+.fill{height:100%;width:0%;background:var(--good);transition:.3s}
+img{margin-top:14px;width:120px;height:120px;object-fit:contain}
+.status{font-weight:700;margin-top:6px}
+.small{font-size:.75rem;color:var(--sub)}
+.stats{display:flex;justify-content:space-between;margin-top:10px;font-size:.75rem;font-weight:600}
+.badge{margin-top:6px;font-size:.75rem;color:var(--good);font-weight:700}
+.skin{margin-top:8px;font-size:.7rem}
+.gameover{color:var(--bad);font-weight:700;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+<div class="top"><button onclick="toggleDark()">🌙/☀️</button><button onclick="resetGame()">Reset</button></div>
+<h1>Cat Guardian Finance 🐱</h1><p>Rawat kucingmu. Rawat keuanganmu.</p>
+<div class="stats"><div>LV <span id="level"></span></div><div>EXP <span id="exp"></span>/100</div><div>🔥 <span id="streak"></span></div></div>
+<input id="budget" type="number" placeholder="Budget hari ini" />
+<input id="expense" type="number" placeholder="Pengeluaran hari ini" />
+<button class="main" onclick="play()">Submit Hari Ini</button>
+<button class="main" style="margin-top:8px;background:#16a34a" onclick="exportStory()">📤 Export Story</button>
+<button class="main" style="margin-top:8px;background:#2563eb" onclick="backupData()">💾 Backup Data</button>
+<input type="file" id="restoreFile" style="display:none" accept="application/json" onchange="restoreData(event)">
+<div class="barWrap"><div class="barLabel">Mood Kucing</div><div class="bar"><div id="moodBar" class="fill"></div></div></div>
+<img id="cat" />
+<div id="skin" class="skin"></div>
+<div id="status" class="status"></div>
+<div id="message" class="small"></div>
+<div id="gameover" class="gameover"></div>
+<div class="barWrap"><div class="barLabel">🎯 Daily Quest</div><p id="quest" class="small"></p><div id="questStatus" class="badge"></div></div>
+</div>
+<script>
+const skins=[
+{lv:1,name:'Kucing Liar',img:'https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif'},
+{lv:5,name:'Kucing Kost',img:'https://media.giphy.com/media/MDJ9IbxxvDUQM/giphy.gif'},
+{lv:10,name:'Kucing Sultan',img:'https://media.giphy.com/media/3oriO0OEd9QIDdllqo/giphy.gif'}
+]
+const quests=[{text:'Pengeluaran < 70% budget',check:r=>r<0.7},{text:'Tidak boros hari ini',check:r=>r<=1},{text:'Hemat minimal 10%',check:r=>r<=0.9}]
+let data=JSON.parse(localStorage.getItem('catGame'))||{level:1,exp:0,mood:70,streak:0,last:null,questIndex:0,questDone:false,dead:false,recovery:0,badges:[],log:[],ended:false}
+const todayIndex=new Date().getDate()%quests.length
+if(data.questIndex!==todayIndex){data.questIndex=todayIndex;data.questDone=false}
+function toggleDark(){document.body.classList.toggle('dark')}
+function resetGame(){localStorage.removeItem('catGame');location.reload()}
+function today(){return new Date().toDateString()}
+function play(){
+  if(data.dead||data.last===today())return
+  const b=+budget.value,e=+expense.value
+  if(!b||!e)return
+  const r=e/b
+  let expGain=0
+
+  if(r>1){expGain=-10;data.mood-=25;data.streak=0;status.textContent='BOROS 😾';message.textContent='Kucing sangat kecewa.';status.style.color='var(--bad)'}
+  else if(r>=0.7){expGain=5;data.mood-=5;data.streak++;status.textContent='CUKUP 😐';message.textContent='Masih aman.';status.style.color='var(--mid)'}
+  else{expGain=20;data.mood+=10;data.streak++;status.textContent='HEMAT 😺';message.textContent='Kucing bahagia!';status.style.color='var(--good)'}
+
+  if(!data.questDone&&quests[data.questIndex].check(r)){
+    data.questDone=true
+    expGain+=15
+    questStatus.textContent='✔ Quest Clear! +15 EXP'
+  }
+
+  data.exp+=expGain
+  if(data.exp>=100){data.level++;data.exp-=100}
+  data.mood=Math.max(0,Math.min(100,data.mood))
+  data.last=today()
+
+  if(data.mood<=0){
+    data.dead=true
+    data.recovery=0
+    if(!data.badges.includes('Survivor')) data.badges.push('Survivor')
+    data.log.push(`💀 Bangkrut pada LV ${data.level}`)
+    gameover.textContent='💀 Bangkrut! Masuk Recovery Mode'
+  }
+
+  save();render()
+
+// Recovery Logic
+if(data.dead&&data.last===today()){
+  const b=+budget.value,e=+expense.value
+  if(b&&e&&e/b<0.7){
+    data.recovery=(data.recovery||0)+1
+    if(data.recovery>=3){
+      data.dead=false
+      data.mood=40
+      data.log.push('✨ Recovery berhasil — bangkit kembali')
+      gameover.textContent='✨ Kucing kembali! Recovery berhasil'
+    }
+    save()
+  }
+}
+}
+function save(){localStorage.setItem('catGame',JSON.stringify(data))}
+function render(){
+  level.textContent=data.level
+  exp.textContent=data.exp
+  streak.textContent=data.streak
+  moodBar.style.width=data.mood+'%'
+  moodBar.style.background=data.mood<30?'var(--bad)':data.mood<60?'var(--mid)':'var(--good)'
+  const skin=skins.slice().reverse().find(s=>data.level>=s.lv)
+  cat.src=skin.img
+  skinEl.textContent='🐾 Skin: '+skin.name
+  quest.textContent=quests[data.questIndex].text
+  questStatus.textContent=data.questDone?'✔ Quest Clear!':''
+
+  if(data.badges.length>0){
+    message.textContent='🏅 Badge: '+data.badges.join(', ')
+  }
+
+  if(data.level>=20&&!data.ended){
+    data.ended=true
+    data.log.push('🏁 Ending tercapai: Financial Guardian')
+    alert('🏁 Ending: Financial Guardian — kamu telah dewasa secara finansial')
+    save()
+  }
+}/3 hari hemat`
+  }
+level.textContent=data.level;exp.textContent=data.exp;streak.textContent=data.streak;moodBar.style.width=data.mood+'%';moodBar.style.background=data.mood<30?'var(--bad)':data.mood<60?'var(--mid)':'var(--good)';const skin=skins.slice().reverse().find(s=>data.level>=s.lv);cat.src=skin.img;skinEl.textContent='🐾 Skin: '+skin.name;quest.textContent=quests[data.questIndex].text;questStatus.textContent=data.questDone?'✔ Quest Clear!':''}
+const level=document.getElementById('level'),exp=document.getElementById('exp'),streak=document.getElementById('streak'),moodBar=document.getElementById('moodBar'),cat=document.getElementById('cat'),status=document.getElementById('status'),message=document.getElementById('message'),quest=document.getElementById('quest'),questStatus=document.getElementById('questStatus'),gameover=document.getElementById('gameover'),skinEl=document.getElementById('skin')
+render()
+function exportStory(){
+  const canvas=document.createElement('canvas')
+  canvas.width=1080
+  canvas.height=1080
+  const ctx=canvas.getContext('2d')
+
+  ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--bg')
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+
+  ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--text')
+  ctx.font='bold 48px system-ui'
+  ctx.fillText('🐱 Cat Guardian Finance',80,120)
+
+  ctx.font='28px system-ui'
+  ctx.fillText(`Level: ${data.level}`,80,200)
+  ctx.fillText(`Streak: ${data.streak}`,80,240)
+
+  ctx.font='26px system-ui'
+  ctx.fillText('📜 Story Log:',80,320)
+
+  let y=360
+  data.log.slice(-5).forEach(l=>{ctx.fillText('• '+l,100,y);y+=44})
+
+  ctx.font='24px system-ui'
+  ctx.fillText('Generated by Cat Guardian Finance',80,960)
+
+  const link=document.createElement('a')
+  link.download='cat-guardian-story.png'
+  link.href=canvas.toDataURL()
+  link.click()
+}
+function backupData(){
+  const dataStr = JSON.stringify(data,null,2)
+  const blob = new Blob([dataStr],{type:'application/json'})
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'cat-guardian-backup.json'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function restoreData(e){
+  const file = e.target.files[0]
+  if(!file) return
+  const reader = new FileReader()
+  reader.onload = evt => {
+    try{
+      const restored = JSON.parse(evt.target.result)
+      localStorage.setItem('catGame', JSON.stringify(restored))
+      alert('✅ Data berhasil direstore')
+      location.reload()
+    }catch(err){alert('❌ File tidak valid')}
+  }
+  reader.readAsText(file)
+}
+</script>
+</body>
+</html>
